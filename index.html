@@ -1,1038 +1,435 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Chuyển đổi định dạng ảnh — PNG, WebP, JPG, JPEG</title>
-  <style>
-    :root {
-      --pink: #F9B2D7;
-      --pink-hover: #f497c7;
-      --pink-soft: #fff4f9;
-      --pink-tint: #fde8f3;
-      --white: #ffffff;
-      --black: #111111;
-      --gray-text: #555555;
-      --gray-border: #e5e5e5;
-      --gray-bg: #f7f7f7;
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chuyển đổi định dạng ảnh</title>
+<style>
+  :root { --pink:#F9B2D7; --soft:#fff4f9; --ink:#111; --gray:#666; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  [hidden] { display:none !important; }
+  body {
+    font-family:ui-rounded,"SF Pro Rounded",Nunito,"Segoe UI",system-ui,sans-serif;
+    color:var(--ink); line-height:1.5; min-height:100vh; padding:32px 16px 64px;
+    background:linear-gradient(160deg,#fff 0%,var(--soft) 50%,var(--pink) 100%) fixed;
+  }
+  main { max-width:760px; margin:auto; }
+  header { text-align:center; margin-bottom:20px; }
+  h1 { font-size:clamp(24px,5vw,30px); font-weight:800; }
+  header p { font-size:14px; color:var(--gray); font-weight:600; }
+  .card { background:#fff; border:2px solid var(--ink); border-radius:24px; box-shadow:0 8px 0 var(--ink); padding:20px; }
+  button, .btn {
+    font:inherit; font-size:13px; font-weight:800; color:var(--ink); background:#fff;
+    border:2px solid var(--ink); border-radius:999px; padding:8px 16px; cursor:pointer;
+    text-decoration:none; display:inline-flex; align-items:center; justify-content:center;
+    transition:background .15s, transform .15s, opacity .15s;
+  }
+  button:hover, .btn:hover { background:var(--soft); }
+  button:active, .btn:active { transform:scale(.96); }
+  .primary, .primary:hover { background:var(--pink); }
+  button:disabled, .btn[aria-disabled="true"] { opacity:.4; pointer-events:none; }
+  :focus-visible, .seg input:focus-visible + span { outline:3px solid #d6458f; outline-offset:2px; }
 
-      --radius-lg: 24px;
-      --radius-md: 16px;
-      --radius-sm: 12px;
-    }
+  .controls { display:flex; flex-wrap:wrap; gap:16px; margin-bottom:16px; }
+  .group { flex:1 1 260px; }
+  .label { display:flex; justify-content:space-between; font-size:12px; font-weight:800; color:var(--gray); text-transform:uppercase; margin-bottom:6px; }
+  .seg { display:grid; grid-template-columns:repeat(4,1fr); gap:4px; background:var(--soft); border:2px solid var(--ink); border-radius:14px; padding:4px; }
+  .seg input { position:absolute; opacity:0; }
+  .seg span { display:block; text-align:center; padding:7px 0; border-radius:9px; font-size:13px; font-weight:800; cursor:pointer; transition:background .2s; }
+  .seg input:checked + span { background:var(--pink); box-shadow:inset 0 0 0 2px var(--ink); }
+  input[type=range] { width:100%; accent-color:var(--ink); height:28px; cursor:pointer; }
+  input[type=color] { width:56px; height:44px; border:2px solid var(--ink); border-radius:12px; background:#fff; padding:4px; cursor:pointer; }
 
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
+  #drop { width:100%; display:flex; flex-direction:column; gap:4px; border:2.5px dashed var(--ink); border-radius:20px; background:var(--soft); padding:40px 16px; }
+  #drop b { font-size:17px; }
+  #drop small { color:var(--gray); font-weight:600; }
+  .has-items #drop { padding:12px 16px; }
+  .has-items #drop small { display:none; }
 
-    body {
-      font-family: ui-rounded, "SF Pro Rounded", "Quicksand", "Nunito", "Segoe UI", Roboto, system-ui, -apple-system, sans-serif;
-      color: var(--black);
-      line-height: 1.5;
-      min-height: 100vh;
-      padding: 36px 16px 64px;
-      background-color: var(--pink-soft);
-      background-image:
-        radial-gradient(circle at 15% 15%, var(--pink) 0%, transparent 40%),
-        radial-gradient(circle at 85% 85%, var(--pink) 0%, transparent 42%),
-        linear-gradient(155deg, #ffffff 0%, #fff0f7 50%, #F9B2D7 100%);
-      background-attachment: fixed;
-      -webkit-font-smoothing: antialiased;
-    }
+  .toolbar { display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; margin:16px 0 10px; font-size:13.5px; font-weight:700; }
+  .tip { background:#fff8d9; border-radius:12px; padding:8px 12px; font-size:13px; font-weight:600; margin-bottom:10px; }
+  .tip button { padding:2px 10px; margin-left:6px; }
+  #list { display:flex; flex-direction:column; gap:10px; }
+  .item { display:flex; align-items:center; gap:12px; border:2px solid var(--ink); border-radius:16px; padding:10px 12px; animation:in .25s ease; }
+  @keyframes in { from { opacity:0; transform:translateY(8px); } }
+  .thumb { width:56px; height:56px; padding:0; border-radius:12px; overflow:hidden; flex-shrink:0; position:relative; }
+  .thumb img { width:100%; height:100%; object-fit:cover; transition:opacity .2s; }
+  .info { flex:1; min-width:0; }
+  .name { font-size:14px; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .meta { font-size:12.5px; font-weight:600; color:var(--gray); }
+  .pct { color:var(--ink); background:var(--pink); border-radius:99px; padding:0 8px; margin-left:6px; }
+  .pct.up { background:#eee; }
+  .item.busy .thumb img { opacity:.35; }
+  .item.busy .thumb::after { content:""; position:absolute; inset:16px; border:3px solid var(--ink); border-top-color:transparent; border-radius:50%; animation:spin .7s linear infinite; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  .item.error { border-color:#c0264b; }
+  .item.error .meta { color:#c0264b; }
+  .actions { display:flex; gap:6px; }
 
-    .container {
-      max-width: 860px;
-      margin: 0 auto;
-    }
-
-    /* Header */
-    .header {
-      text-align: center;
-      margin-bottom: 24px;
-    }
-
-    .badge {
-      display: inline-block;
-      font-size: 12px;
-      font-weight: 700;
-      color: var(--black);
-      background: var(--white);
-      border: 2px solid var(--black);
-      padding: 5px 14px;
-      border-radius: 999px;
-      margin-bottom: 12px;
-      box-shadow: 0 3px 0 var(--pink);
-    }
-
-    .header h1 {
-      font-size: 30px;
-      font-weight: 800;
-      letter-spacing: -0.02em;
-      color: var(--black);
-      margin-bottom: 6px;
-    }
-
-    .header p {
-      display: inline-block;
-      font-size: 14px;
-      font-weight: 600;
-      color: var(--black);
-      background: rgba(255, 255, 255, 0.8);
-      padding: 4px 14px;
-      border-radius: 999px;
-    }
-
-    /* Main Card */
-    .card {
-      background: var(--white);
-      border: 2px solid var(--black);
-      border-radius: var(--radius-lg);
-      box-shadow: 0 8px 0 var(--black);
-      padding: 24px;
-    }
-
-    /* Converter Controls */
-    .controls-grid {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: flex-end;
-      gap: 14px;
-      margin-bottom: 20px;
-      padding-bottom: 20px;
-      border-bottom: 2px dashed var(--pink);
-    }
-
-    .format-group {
-      display: flex;
-      align-items: flex-end;
-      gap: 10px;
-      flex: 1 1 320px;
-    }
-
-    .field {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      flex: 1;
-    }
-
-    .field label {
-      font-size: 12px;
-      font-weight: 700;
-      color: var(--gray-text);
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-      padding-left: 2px;
-    }
-
-    select {
-      background-color: var(--white);
-      border: 2px solid var(--black);
-      border-radius: var(--radius-md);
-      padding: 10px 12px;
-      font-size: 14px;
-      font-weight: 700;
-      color: var(--black);
-      cursor: pointer;
-      transition: background-color 0.15s, box-shadow 0.15s;
-      width: 100%;
-      height: 44px;
-    }
-
-    select:hover {
-      background-color: var(--pink-soft);
-    }
-
-    select:focus {
-      outline: none;
-      box-shadow: 0 0 0 4px var(--pink);
-    }
-
-    .btn-swap {
-      height: 44px;
-      padding: 0 16px;
-      flex-shrink: 0;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 13px;
-      font-weight: 800;
-      border: 2px solid var(--black);
-      background: var(--pink);
-      color: var(--black);
-      border-radius: var(--radius-md);
-      cursor: pointer;
-      transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.15s;
-    }
-
-    .btn-swap:hover {
-      background: var(--black);
-      color: var(--pink);
-      transform: translateY(-2px);
-    }
-
-    .btn-swap:active {
-      transform: scale(0.96);
-    }
-
-    .options-group {
-      display: flex;
-      align-items: flex-end;
-      gap: 14px;
-      flex: 1 1 260px;
-    }
-
-    .quality-box {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      background: var(--pink-soft);
-      border: 2px solid var(--black);
-      padding: 8px 14px;
-      border-radius: var(--radius-md);
-    }
-
-    .quality-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 12px;
-      font-weight: 700;
-      color: var(--black);
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-    }
-
-    .quality-value {
-      color: var(--white);
-      background: var(--black);
-      padding: 1px 9px;
-      border-radius: 999px;
-      font-size: 12px;
-      font-weight: 800;
-      font-variant-numeric: tabular-nums;
-    }
-
-    input[type="range"] {
-      -webkit-appearance: none;
-      width: 100%;
-      height: 8px;
-      background: var(--pink);
-      border-radius: 999px;
-      outline: none;
-      margin: 6px 0 2px;
-      cursor: pointer;
-      border: 1.5px solid var(--black);
-    }
-
-    input[type="range"]::-webkit-slider-thumb {
-      -webkit-appearance: none;
-      width: 20px;
-      height: 20px;
-      border-radius: 50%;
-      background: var(--black);
-      border: 3px solid var(--white);
-      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
-      cursor: pointer;
-      transition: transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1);
-    }
-
-    input[type="range"]::-webkit-slider-thumb:hover {
-      transform: scale(1.15);
-    }
-
-    input[type="range"]:disabled {
-      opacity: 0.4;
-      cursor: not-allowed;
-    }
-
-    .bg-color-box {
-      display: none;
-      flex-direction: column;
-      gap: 6px;
-    }
-
-    .bg-color-box.visible {
-      display: flex;
-    }
-
-    .bg-color-box label {
-      font-size: 12px;
-      font-weight: 700;
-      color: var(--gray-text);
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-    }
-
-    input[type="color"] {
-      width: 46px;
-      height: 44px;
-      padding: 4px;
-      border: 2px solid var(--black);
-      border-radius: var(--radius-md);
-      background: var(--white);
-      cursor: pointer;
-    }
-
-    /* Dropzone */
-    .dropzone {
-      border: 2.5px dashed var(--black);
-      border-radius: var(--radius-lg);
-      background: var(--pink-soft);
-      padding: 40px 20px;
-      text-align: center;
-      cursor: pointer;
-      transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
-    }
-
-    .dropzone:hover,
-    .dropzone.dragover {
-      background: var(--pink-tint);
-      transform: translateY(-2px);
-      box-shadow: 0 6px 0 var(--pink);
-    }
-
-    .dropzone h3 {
-      font-size: 17px;
-      font-weight: 800;
-      color: var(--black);
-      margin-bottom: 6px;
-    }
-
-    .dropzone p {
-      font-size: 13.5px;
-      font-weight: 500;
-      color: var(--gray-text);
-    }
-
-    .dropzone .formats-hint {
-      display: inline-block;
-      margin-top: 14px;
-      font-size: 12.5px;
-      font-weight: 700;
-      color: var(--black);
-      background: var(--white);
-      border: 2px solid var(--black);
-      padding: 4px 14px;
-      border-radius: 999px;
-    }
-
-    /* Results Section */
-    .results-section {
-      margin-top: 24px;
-      display: none;
-    }
-
-    .results-section.has-items {
-      display: block;
-    }
-
-    .results-toolbar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      margin-bottom: 14px;
-      padding: 12px 14px;
-      background: var(--pink-tint);
-      border: 2px solid var(--black);
-      border-radius: var(--radius-md);
-    }
-
-    .results-summary {
-      font-size: 13.5px;
-      font-weight: 600;
-      color: var(--black);
-    }
-
-    .results-summary strong {
-      font-weight: 800;
-    }
-
-    .toolbar-actions {
-      display: flex;
-      gap: 8px;
-    }
-
-    .btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 13px;
-      font-weight: 800;
-      padding: 8px 16px;
-      border-radius: 999px;
-      border: 2px solid var(--black);
-      cursor: pointer;
-      transition: all 0.16s cubic-bezier(0.34, 1.56, 0.64, 1);
-      text-decoration: none;
-    }
-
-    .btn:active {
-      transform: scale(0.96);
-    }
-
-    .btn-primary {
-      background: var(--pink);
-      color: var(--black);
-    }
-
-    .btn-primary:hover {
-      background: var(--black);
-      color: var(--pink);
-      transform: translateY(-1px);
-    }
-
-    .btn-ghost {
-      background: var(--white);
-      color: var(--black);
-    }
-
-    .btn-ghost:hover {
-      background: var(--black);
-      color: var(--white);
-    }
-
-    /* File List */
-    .file-list {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-
-    .file-item {
-      display: flex;
-      align-items: center;
-      gap: 14px;
-      padding: 12px 14px;
-      background: var(--white);
-      border: 2px solid var(--black);
-      border-radius: var(--radius-md);
-      transition: transform 0.15s, box-shadow 0.15s;
-    }
-
-    .file-item:hover {
-      transform: translateY(-1px);
-      box-shadow: 0 4px 0 var(--pink);
-    }
-
-    .thumb {
-      width: 54px;
-      height: 54px;
-      border-radius: 12px;
-      object-fit: cover;
-      background-color: var(--white);
-      background-image: linear-gradient(45deg, #f0f0f0 25%, transparent 25%),
-                        linear-gradient(-45deg, #f0f0f0 25%, transparent 25%),
-                        linear-gradient(45deg, transparent 75%, #f0f0f0 75%),
-                        linear-gradient(-45deg, transparent 75%, #f0f0f0 75%);
-      background-size: 12px 12px;
-      background-position: 0 0, 0 6px, 6px -6px, -6px 0;
-      border: 2px solid var(--black);
-      flex-shrink: 0;
-    }
-
-    .file-info {
-      flex: 1;
-      min-width: 0;
-    }
-
-    .file-name {
-      font-size: 14.5px;
-      font-weight: 800;
-      color: var(--black);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      margin-bottom: 4px;
-    }
-
-    .file-meta {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 8px;
-      font-size: 12.5px;
-      font-weight: 600;
-      color: var(--gray-text);
-    }
-
-    .format-pill {
-      display: inline-block;
-      font-weight: 800;
-      font-size: 11px;
-      padding: 2px 9px;
-      border-radius: 999px;
-      background: var(--pink-soft);
-      border: 1.5px solid var(--black);
-      color: var(--black);
-      text-transform: uppercase;
-    }
-
-    .saving-badge {
-      font-size: 11.5px;
-      font-weight: 800;
-      padding: 2px 9px;
-      border-radius: 999px;
-    }
-
-    .saving-badge.smaller {
-      background: var(--pink);
-      border: 1.5px solid var(--black);
-      color: var(--black);
-    }
-
-    .saving-badge.larger {
-      background: var(--gray-bg);
-      border: 1.5px solid var(--gray-border);
-      color: var(--gray-text);
-    }
-
-    .file-actions {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-shrink: 0;
-    }
-
-    /* Footer */
-    .footer {
-      text-align: center;
-      margin-top: 24px;
-      font-size: 12.5px;
-      font-weight: 600;
-      color: var(--black);
-    }
-
-    .footer span {
-      display: inline-block;
-      background: var(--white);
-      border: 1.5px solid var(--black);
-      padding: 5px 16px;
-      border-radius: 999px;
-    }
-
-    /* Responsive */
-    @media (max-width: 600px) {
-      .card {
-        padding: 16px;
-      }
-      .file-item {
-        flex-wrap: wrap;
-      }
-      .file-actions {
-        width: 100%;
-        justify-content: flex-end;
-        padding-top: 8px;
-        border-top: 1.5px dashed var(--pink);
-      }
-    }
-  </style>
+  #overlay { position:fixed; inset:12px; z-index:5; display:grid; place-items:center; border:4px dashed var(--ink); border-radius:24px; background:#f9b2d7e6; font-size:22px; font-weight:800; pointer-events:none; }
+  #toast { position:fixed; left:50%; bottom:20px; transform:translateX(-50%); background:var(--ink); color:#fff; padding:10px 18px; border-radius:999px; font-size:13px; font-weight:700; width:max-content; max-width:90vw; z-index:6; }
+  dialog { margin:auto; border:2px solid var(--ink); border-radius:20px; padding:16px; max-width:min(900px,94vw); text-align:center; }
+  dialog::backdrop { background:#0009; }
+  .compare { position:relative; display:inline-block; max-width:100%; }
+  .compare img { display:block; max-width:100%; max-height:62vh; }
+  #after { position:absolute; inset:0; width:100%; height:100%; }
+  #line { position:absolute; top:0; bottom:0; width:2px; background:#ff2d95; }
+  @media (max-width:560px) { .card { padding:14px; } .item { flex-wrap:wrap; } .actions { width:100%; justify-content:flex-end; } }
+  @media (prefers-reduced-motion:reduce) { * { animation:none !important; transition:none !important; } }
+</style>
 </head>
 <body>
-  <div class="container">
-    <header class="header">
-      <div class="badge">100% Xử lý tại trình duyệt • Nhanh & Bảo mật</div>
-      <h1>Chuyển đổi định dạng ảnh</h1>
-      <p>Gọn nhẹ, chất lượng mặc định 100% — hỗ trợ WebP, PNG, JPG, JPEG</p>
-    </header>
+<main>
+  <header>
+    <h1>Chuyển đổi định dạng ảnh</h1>
+    <p>Xử lý ngay trên máy bạn, ảnh không được tải lên đâu cả</p>
+  </header>
 
-    <main class="card">
-      <!-- Controls -->
-      <div class="controls-grid">
-        <div class="format-group">
-          <div class="field">
-            <label for="sourceFormat">Từ định dạng</label>
-            <select id="sourceFormat">
-              <option value="png" selected>PNG</option>
-              <option value="webp">WebP</option>
-              <option value="jpg">JPG</option>
-              <option value="jpeg">JPEG</option>
-              <option value="all">Tất cả (Auto)</option>
-            </select>
-          </div>
-
-          <button type="button" class="btn-swap" id="swapBtn" title="Đảo ngược định dạng">Đảo</button>
-
-          <div class="field">
-            <label for="targetFormat">Sang định dạng</label>
-            <select id="targetFormat">
-              <option value="webp" selected>WebP</option>
-              <option value="png">PNG</option>
-              <option value="jpg">JPG</option>
-              <option value="jpeg">JPEG</option>
-            </select>
-          </div>
-        </div>
-
-        <div class="options-group">
-          <div class="quality-box">
-            <div class="quality-header">
-              <span>Chất lượng</span>
-              <span class="quality-value" id="qualityValue">100%</span>
-            </div>
-            <input type="range" id="qualityRange" min="10" max="100" step="1" value="100" />
-          </div>
-
-          <div class="bg-color-box" id="bgColorBox" title="Màu nền thay thế vùng trong suốt khi xuất JPG/JPEG">
-            <label for="bgColor">Màu nền</label>
-            <input type="color" id="bgColor" value="#ffffff" />
-          </div>
+  <div class="card" id="card">
+    <div class="controls">
+      <div class="group">
+        <div class="label">Chuyển sang</div>
+        <div class="seg" id="formats">
+          <label><input type="radio" name="fmt" value="webp" checked><span>WebP</span></label>
+          <label><input type="radio" name="fmt" value="png"><span>PNG</span></label>
+          <label><input type="radio" name="fmt" value="jpg"><span>JPG</span></label>
+          <label><input type="radio" name="fmt" value="jpeg"><span>JPEG</span></label>
         </div>
       </div>
-
-      <!-- Dropzone -->
-      <div class="dropzone" id="dropzone">
-        <input type="file" id="fileInput" accept=".png,.webp,.jpg,.jpeg,image/png,image/webp,image/jpeg" multiple hidden />
-        <h3>Kéo thả ảnh vào đây hoặc nhấn để chọn file</h3>
-        <p>Hỗ trợ chọn nhiều ảnh cùng lúc hoặc dán nhanh bằng (Ctrl + V)</p>
-        <div class="formats-hint" id="formatsHint">Mặc định: PNG sang WebP • Chất lượng 100%</div>
+      <div class="group">
+        <div class="label"><span>Chất lượng</span><span id="qText"></span></div>
+        <input type="range" id="quality" min="10" max="100" value="100" aria-label="Chất lượng">
       </div>
+      <div id="bgBox">
+        <div class="label">Màu nền</div>
+        <input type="color" id="bg" value="#ffffff" aria-label="Màu nền thay cho vùng trong suốt">
+      </div>
+    </div>
 
-      <!-- Results -->
-      <section class="results-section" id="resultsSection">
-        <div class="results-toolbar">
-          <div class="results-summary" id="resultsSummary"></div>
-          <div class="toolbar-actions">
-            <button type="button" class="btn btn-ghost" id="clearAllBtn">Xóa tất cả</button>
-            <button type="button" class="btn btn-primary" id="downloadAllBtn">Tải tất cả (.zip)</button>
-          </div>
-        </div>
-        <div class="file-list" id="fileList"></div>
-      </section>
-    </main>
+    <button id="drop" type="button">
+      <b>＋ Thả ảnh, dán (Ctrl+V) hoặc bấm để chọn</b>
+      <small>PNG, WebP, JPG, JPEG. Chọn được nhiều ảnh cùng lúc</small>
+    </button>
+    <input type="file" id="file" accept="image/png,image/webp,image/jpeg" multiple hidden>
 
-    <footer class="footer">
-      <span>Ảnh không rời khỏi thiết bị của bạn • Hỗ trợ PNG, WebP, JPG, JPEG</span>
-    </footer>
+    <section id="results" hidden>
+      <div class="toolbar">
+        <span id="summary" aria-live="polite"></span>
+        <span class="actions">
+          <button id="clear" type="button">Xóa tất cả</button>
+          <button id="all" type="button" class="primary"></button>
+        </span>
+      </div>
+      <div class="tip" id="tip" hidden>File đang nặng hơn ảnh gốc.<button type="button" id="tipBtn">Thử mức 85%</button></div>
+      <div id="list"></div>
+    </section>
   </div>
+</main>
 
-  <script>
-    (() => {
-      const sourceSelect = document.getElementById("sourceFormat");
-      const targetSelect = document.getElementById("targetFormat");
-      const swapBtn = document.getElementById("swapBtn");
-      const qualityRange = document.getElementById("qualityRange");
-      const qualityValue = document.getElementById("qualityValue");
-      const bgColorBox = document.getElementById("bgColorBox");
-      const bgColorInput = document.getElementById("bgColor");
-      const dropzone = document.getElementById("dropzone");
-      const fileInput = document.getElementById("fileInput");
-      const formatsHint = document.getElementById("formatsHint");
-      const resultsSection = document.getElementById("resultsSection");
-      const resultsSummary = document.getElementById("resultsSummary");
-      const fileList = document.getElementById("fileList");
-      const clearAllBtn = document.getElementById("clearAllBtn");
-      const downloadAllBtn = document.getElementById("downloadAllBtn");
+<div id="overlay" hidden>Thả ảnh vào đây</div>
+<div id="toast" role="status" hidden></div>
+<dialog id="dlg">
+  <p><b>◀ Gốc | Sau chuyển đổi ▶</b></p>
+  <div class="compare"><img id="before" alt="Ảnh gốc"><img id="after" alt="Ảnh sau chuyển đổi"><div id="line"></div></div>
+  <input type="range" id="split" value="50" aria-label="Kéo để so sánh">
+  <form method="dialog"><button>Đóng</button></form>
+</dialog>
 
-      const MIME_MAP = {
-        png: "image/png",
-        webp: "image/webp",
-        jpg: "image/jpeg",
-        jpeg: "image/jpeg",
-      };
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const MIME = { png:"image/png", webp:"image/webp", jpg:"image/jpeg", jpeg:"image/jpeg" };
+  const items = new Map();   // id -> item
+  const queue = new Set();   // ảnh đang chờ xử lý
+  let nextId = 1, workers = 0, timer, toastTimer, dragTimer, beforeUrl;
 
-      let items = [];
-      let nextId = 1;
-      let reconvertTimer = null;
+  const format = () => document.querySelector("[name=fmt]:checked").value;
+  const size = (b) => b < 1024 ? b + " B" : b < 1048576 ? (b / 1024).toFixed(1) + " KB" : (b / 1048576).toFixed(2) + " MB";
+  const percent = (a, b) => Math.round((b - a) / a * 100) || 0;
 
-      function formatBytes(bytes) {
-        if (bytes === 0) return "0 B";
-        const k = 1024;
-        const sizes = ["B", "KB", "MB", "GB"];
-        const i = Math.floor(Math.log(bytes) / Math.log(k));
-        return parseFloat((bytes / Math.pow(k, i)).toFixed(i > 0 ? 1 : 0)) + " " + sizes[i];
-      }
+  function toast(msg) {
+    $("toast").textContent = msg;
+    $("toast").hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => $("toast").hidden = true, 3000);
+  }
 
-      function detectFormat(file) {
-        const nameExt = (file.name.split(".").pop() || "").toLowerCase();
-        if (["png", "webp", "jpg", "jpeg"].includes(nameExt)) return nameExt;
-        if (file.type === "image/png") return "png";
-        if (file.type === "image/webp") return "webp";
-        if (file.type === "image/jpeg") return "jpg";
-        return "png";
-      }
+  /* ---------- Cài đặt ---------- */
+  function syncControls() {
+    const f = format(), png = f === "png";
+    $("quality").disabled = png;
+    $("qText").textContent = png ? "Không nén mất dữ liệu" : $("quality").value + "%";
+    $("bgBox").hidden = !(f === "jpg" || f === "jpeg");
+    try {
+      localStorage.setItem("imgconv", JSON.stringify({ f, q: $("quality").value, bg: $("bg").value }));
+    } catch {}
+  }
 
-      function buildOutputName(originalName, targetExt) {
-        const dotIdx = originalName.lastIndexOf(".");
-        const base = dotIdx > 0 ? originalName.slice(0, dotIdx) : originalName;
-        return `${base}.${targetExt}`;
-      }
+  function settingsChanged(delay = 0) {
+    syncControls();
+    items.forEach((it) => { it.version++; it.status = "busy"; paint(it); });
+    summarize();
+    clearTimeout(timer);
+    timer = setTimeout(() => { items.forEach((it) => queue.add(it)); run(); }, delay);
+  }
 
-      function updateControlsUI() {
-        const src = sourceSelect.value;
-        const tgt = targetSelect.value;
-        const isLossless = tgt === "png";
-        const isJpeg = tgt === "jpg" || tgt === "jpeg";
+  /* ---------- Chuyển đổi ---------- */
+  async function convert(file, f, quality, bg) {
+    let bmp;
+    try { bmp = await createImageBitmap(file); }
+    catch { throw new Error("Không đọc được ảnh, file có thể bị hỏng"); }
+    const canvas = document.createElement("canvas");
+    canvas.width = bmp.width;
+    canvas.height = bmp.height;
+    const ctx = canvas.getContext("2d");
+    if (MIME[f] === "image/jpeg") {
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+    ctx.drawImage(bmp, 0, 0);
+    bmp.close();
+    const blob = await new Promise((r) => canvas.toBlob(r, MIME[f], quality));
+    if (!blob) throw new Error("Chuyển đổi thất bại, ảnh có thể quá lớn");
+    if (blob.type !== MIME[f]) throw new Error("Trình duyệt này không xuất được " + f.toUpperCase());
+    return { blob, width: canvas.width, height: canvas.height };
+  }
 
-        qualityRange.disabled = isLossless;
-        qualityValue.textContent = isLossless ? "Lossless" : `${qualityRange.value}%`;
-        bgColorBox.classList.toggle("visible", isJpeg);
-
-        const srcLabel = src === "all" ? "Tự động" : src.toUpperCase();
-        formatsHint.innerHTML = `Đang chọn: <strong>${srcLabel} sang ${tgt.toUpperCase()}</strong> • Chất lượng ${isLossless ? "Lossless" : qualityRange.value + "%"}`;
-      }
-
-      swapBtn.addEventListener("click", () => {
-        const currentSrc = sourceSelect.value;
-        const currentTgt = targetSelect.value;
-
-        if (currentSrc === "all") {
-          sourceSelect.value = currentTgt;
-          targetSelect.value = currentTgt === "png" ? "webp" : "png";
-        } else {
-          sourceSelect.value = currentTgt;
-          targetSelect.value = currentSrc;
-        }
-        updateControlsUI();
-        reconvertAll();
-      });
-
-      sourceSelect.addEventListener("change", () => {
-        if (sourceSelect.value === targetSelect.value) {
-          targetSelect.value = sourceSelect.value === "webp" ? "png" : "webp";
-        }
-        updateControlsUI();
-        reconvertAll();
-      });
-
-      targetSelect.addEventListener("change", () => {
-        updateControlsUI();
-        reconvertAll();
-      });
-
-      qualityRange.addEventListener("input", () => {
-        updateControlsUI();
-        clearTimeout(reconvertTimer);
-        reconvertTimer = setTimeout(reconvertAll, 120);
-      });
-
-      bgColorInput.addEventListener("input", () => {
-        clearTimeout(reconvertTimer);
-        reconvertTimer = setTimeout(reconvertAll, 120);
-      });
-
-      function loadImage(file) {
-        return new Promise((resolve, reject) => {
-          const url = URL.createObjectURL(file);
-          const img = new Image();
-          img.onload = () => {
-            URL.revokeObjectURL(url);
-            resolve(img);
-          };
-          img.onerror = () => {
-            URL.revokeObjectURL(url);
-            reject(new Error("Không thể đọc file ảnh"));
-          };
-          img.src = url;
+  // Xử lý tối đa 2 ảnh cùng lúc để giao diện không bị đơ
+  async function run() {
+    if (workers >= 2) return;
+    workers++;
+    while (queue.size) {
+      const it = queue.values().next().value;
+      queue.delete(it);
+      const version = it.version, f = format();
+      try {
+        const out = await convert(it.file, f, $("quality").value / 100, $("bg").value);
+        if (!items.has(it.id) || version !== it.version) continue; // kết quả cũ, bỏ
+        URL.revokeObjectURL(it.url);
+        Object.assign(it, out, {
+          url: URL.createObjectURL(out.blob),
+          outName: it.file.name.replace(/\.[^.]+$/, "") + "." + f,
+          status: "done"
         });
+      } catch (e) {
+        if (!items.has(it.id) || version !== it.version) continue;
+        it.status = "error";
+        it.error = e.message;
       }
+      paint(it);
+      summarize();
+    }
+    workers--;
+  }
 
-      function convertImageToBlob(img, targetExt, qualityPercent, bgColor) {
-        return new Promise((resolve, reject) => {
-          const canvas = document.createElement("canvas");
-          canvas.width = img.naturalWidth;
-          canvas.height = img.naturalHeight;
-          const ctx = canvas.getContext("2d");
+  /* ---------- Danh sách ---------- */
+  function addFiles(list) {
+    let skipped = 0, dup = 0;
+    for (const file of list) {
+      if (!Object.values(MIME).includes(file.type)) { skipped++; continue; }
+      const key = [file.name, file.size, file.lastModified].join("|");
+      if ([...items.values()].some((x) => x.key === key)) { dup++; continue; }
+      const it = { id: nextId++, key, file, version: 0, status: "busy" };
+      const el = it.el = document.createElement("div");
+      el.innerHTML = `
+        <button type="button" class="thumb" data-act="view" title="So sánh trước và sau"><img alt=""></button>
+        <div class="info"><div class="name"></div><div class="meta"><span class="text"></span><span class="pct"></span></div></div>
+        <div class="actions">
+          <a class="btn primary">Tải xuống</a>
+          <button type="button" data-act="remove" aria-label="Xóa ảnh">✕</button>
+        </div>`;
+      el.dataset.id = it.id;
+      items.set(it.id, it);
+      $("list").append(el);
+      queue.add(it);
+      paint(it);
+    }
+    if (skipped) toast(`Bỏ qua ${skipped} file không phải PNG, WebP hoặc JPG`);
+    else if (dup) toast(`${dup} ảnh đã có trong danh sách`);
+    summarize();
+    run(); run();
+  }
 
-          if (targetExt === "jpg" || targetExt === "jpeg") {
-            ctx.fillStyle = bgColor || "#ffffff";
-            ctx.fillRect(0, 0, canvas.width, canvas.height);
-          }
+  // Chỉ cập nhật đúng dòng thay đổi nên không bị nháy
+  function paint(it) {
+    const q = (s) => it.el.querySelector(s);
+    const done = it.status === "done";
+    it.el.className = "item " + it.status;
+    q(".name").textContent = q(".name").title = done ? it.outName : it.file.name;
+    q(".text").textContent =
+      it.status === "error" ? it.error :
+      done ? `${it.width}×${it.height} • ${size(it.file.size)} → ${size(it.blob.size)}` : "Đang xử lý…";
+    const pct = q(".pct");
+    pct.hidden = !done;
+    if (done) {
+      const p = percent(it.file.size, it.blob.size);
+      pct.textContent = (p > 0 ? "+" : "") + p + "%";
+      pct.classList.toggle("up", p > 0);
+      q("img").src = it.url;
+    }
+    q("img").hidden = !it.url || it.status === "error";
+    q(".thumb").disabled = !done;
+    const a = q("a");
+    if (done) { a.href = it.url; a.download = it.outName; a.removeAttribute("aria-disabled"); }
+    else { a.removeAttribute("href"); a.setAttribute("aria-disabled", "true"); }
+  }
 
-          ctx.drawImage(img, 0, 0);
-          const mime = MIME_MAP[targetExt];
-          const quality = targetExt === "png" ? undefined : qualityPercent / 100;
+  function summarize() {
+    const all = [...items.values()];
+    const done = all.filter((x) => x.status === "done");
+    const busy = all.filter((x) => x.status === "busy").length;
+    const before = done.reduce((s, x) => s + x.file.size, 0);
+    const after = done.reduce((s, x) => s + x.blob.size, 0);
+    $("results").hidden = !all.length;
+    $("card").classList.toggle("has-items", all.length > 0);
+    $("summary").textContent =
+      busy ? `Đang xử lý ${all.length - busy}/${all.length} ảnh…` :
+      done.length ? `${done.length} ảnh • ${size(before)} → ${size(after)}` : "Không có ảnh nào chuyển được";
+    $("all").disabled = busy > 0 || !done.length;
+    $("all").textContent = done.length > 1 ? "Tải tất cả (.zip)" : "Tải xuống";
+    $("tip").hidden = !(!busy && after > before && format() !== "png" && $("quality").value > 85);
+  }
 
-          canvas.toBlob(
-            (blob) => {
-              if (!blob) return reject(new Error("Chuyển đổi thất bại"));
-              resolve(blob);
-            },
-            mime,
-            quality
-          );
-        });
+  function remove(it) {
+    URL.revokeObjectURL(it.url);
+    items.delete(it.id);
+    queue.delete(it);
+    it.el.remove();
+  }
+
+  $("list").addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-act]");
+    if (!btn) return;
+    const it = items.get(Number(btn.closest(".item").dataset.id));
+    if (btn.dataset.act === "remove") { remove(it); summarize(); return; }
+    beforeUrl = URL.createObjectURL(it.file);
+    $("before").src = beforeUrl;
+    $("after").src = it.url;
+    $("split").value = 50;
+    split();
+    $("dlg").showModal();
+  });
+
+  function split() {
+    const v = $("split").value;
+    $("after").style.clipPath = `inset(0 0 0 ${v}%)`;
+    $("line").style.left = v + "%";
+  }
+  $("split").addEventListener("input", split);
+  $("dlg").addEventListener("close", () => URL.revokeObjectURL(beforeUrl));
+  $("clear").addEventListener("click", () => { [...items.values()].forEach(remove); summarize(); });
+
+  /* ---------- Nhận ảnh: chọn, thả bất cứ đâu, dán ---------- */
+  $("drop").addEventListener("click", () => $("file").click());
+  $("file").addEventListener("change", (e) => { addFiles(e.target.files); e.target.value = ""; });
+
+  addEventListener("dragover", (e) => {
+    if (!e.dataTransfer.types.includes("Files")) return;
+    e.preventDefault();
+    $("overlay").hidden = false;
+    clearTimeout(dragTimer);
+    dragTimer = setTimeout(() => $("overlay").hidden = true, 150);
+  });
+  addEventListener("drop", (e) => {
+    if (!e.dataTransfer.types.includes("Files")) return;
+    e.preventDefault();
+    $("overlay").hidden = true;
+    addFiles(e.dataTransfer.files);
+  });
+  addEventListener("paste", (e) => {
+    const files = [...e.clipboardData.files].map((f, i) =>
+      new File([f], `anh-dan-${Date.now()}-${i + 1}.${f.type.split("/")[1]}`, { type: f.type }));
+    if (files.length) addFiles(files);
+  });
+
+  document.querySelectorAll("[name=fmt]").forEach((r) => r.addEventListener("change", () => settingsChanged()));
+  $("quality").addEventListener("input", () => settingsChanged(250));
+  $("bg").addEventListener("input", () => settingsChanged(250));
+  $("tipBtn").addEventListener("click", () => { $("quality").value = 85; settingsChanged(); });
+
+  /* ---------- ZIP (không nén, không cần thư viện) ---------- */
+  const CRC = Uint32Array.from({ length: 256 }, (_, n) => {
+    for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1;
+    return n >>> 0;
+  });
+  const crc32 = (d) => {
+    let c = 0xffffffff;
+    for (const b of d) c = CRC[(c ^ b) & 255] ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+  };
+
+  async function zip(list) {
+    const files = [], dir = [], used = new Set();
+    const d = new Date();
+    const time = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1);
+    const date = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+    let offset = 0;
+    for (const it of list) {
+      let name = it.outName;
+      for (let n = 1; used.has(name.toLowerCase()); n++) name = it.outName.replace(/(\.[^.]+)$/, ` (${n})$1`);
+      used.add(name.toLowerCase());
+      const nb = new TextEncoder().encode(name);
+      const data = new Uint8Array(await it.blob.arrayBuffer());
+      const crc = crc32(data);
+
+      const local = new DataView(new ArrayBuffer(30));
+      local.setUint32(0, 0x04034b50, true);
+      const central = new DataView(new ArrayBuffer(46));
+      central.setUint32(0, 0x02014b50, true);
+      central.setUint16(4, 20, true);
+      central.setUint32(42, offset, true);
+      // phần thông tin giống nhau của hai loại header
+      for (const [v, o] of [[local, 4], [central, 6]]) {
+        v.setUint16(o, 20, true);
+        v.setUint16(o + 2, 0x0800, true);
+        v.setUint16(o + 6, time, true);
+        v.setUint16(o + 8, date, true);
+        v.setUint32(o + 10, crc, true);
+        v.setUint32(o + 14, data.length, true);
+        v.setUint32(o + 18, data.length, true);
+        v.setUint16(o + 22, nb.length, true);
       }
+      files.push(local, nb, data);
+      dir.push(central, nb);
+      offset += 30 + nb.length + data.length;
+    }
+    const end = new DataView(new ArrayBuffer(22));
+    end.setUint32(0, 0x06054b50, true);
+    end.setUint16(8, list.length, true);
+    end.setUint16(10, list.length, true);
+    end.setUint32(12, dir.reduce((s, x) => s + x.byteLength, 0), true);
+    end.setUint32(16, offset, true);
+    return new Blob([...files, ...dir, end], { type: "application/zip" });
+  }
 
-      async function handleFiles(fileListInput) {
-        const files = Array.from(fileListInput).filter((f) => {
-          const ext = detectFormat(f);
-          return f.type.startsWith("image/") || ["png", "webp", "jpg", "jpeg"].includes(ext);
-        });
+  $("all").addEventListener("click", async () => {
+    const done = [...items.values()].filter((x) => x.status === "done");
+    $("all").disabled = true;
+    try {
+      const single = done.length === 1;
+      const url = URL.createObjectURL(single ? done[0].blob : await zip(done));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = single ? done[0].outName : `anh-${format()}.zip`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+    } catch {
+      toast("Không tạo được file tải xuống, thử ít ảnh hơn nhé");
+    }
+    summarize();
+  });
 
-        if (!files.length) return;
-
-        const targetExt = targetSelect.value;
-        const quality = parseInt(qualityRange.value, 10);
-        const bgColor = bgColorInput.value;
-
-        for (const file of files) {
-          try {
-            const img = await loadImage(file);
-            const blob = await convertImageToBlob(img, targetExt, quality, bgColor);
-            const outUrl = URL.createObjectURL(blob);
-
-            items.push({
-              id: nextId++,
-              file,
-              origExt: detectFormat(file),
-              img,
-              outBlob: blob,
-              outUrl,
-              outName: buildOutputName(file.name, targetExt),
-              targetExt,
-            });
-          } catch (err) {
-            console.error(err);
-          }
-        }
-
-        renderList();
-      }
-
-      async function reconvertAll() {
-        if (!items.length) return;
-        const targetExt = targetSelect.value;
-        const quality = parseInt(qualityRange.value, 10);
-        const bgColor = bgColorInput.value;
-
-        await Promise.all(
-          items.map(async (item) => {
-            if (item.outUrl) URL.revokeObjectURL(item.outUrl);
-            const blob = await convertImageToBlob(item.img, targetExt, quality, bgColor);
-            item.outBlob = blob;
-            item.outUrl = URL.createObjectURL(blob);
-            item.outName = buildOutputName(item.file.name, targetExt);
-            item.targetExt = targetExt;
-          })
-        );
-
-        renderList();
-      }
-
-      function renderList() {
-        resultsSection.classList.toggle("has-items", items.length > 0);
-        fileList.innerHTML = "";
-
-        if (!items.length) return;
-
-        let totalOrig = 0;
-        let totalNew = 0;
-
-        items.forEach((item) => {
-          totalOrig += item.file.size;
-          totalNew += item.outBlob.size;
-
-          const diffPct = Math.round(((item.outBlob.size - item.file.size) / item.file.size) * 100);
-          const isSmaller = diffPct < 0;
-          const diffText = diffPct === 0 ? "0%" : isSmaller ? `${diffPct}%` : `+${diffPct}%`;
-
-          const row = document.createElement("div");
-          row.className = "file-item";
-          row.innerHTML = `
-            <img class="thumb" src="${item.outUrl}" alt="${escapeHtml(item.outName)}" />
-            <div class="file-info">
-              <div class="file-name" title="${escapeHtml(item.outName)}">${escapeHtml(item.outName)}</div>
-              <div class="file-meta">
-                <span class="format-pill">${item.origExt} sang ${item.targetExt}</span>
-                <span>${item.img.naturalWidth}x${item.img.naturalHeight}px</span>
-                <span>${formatBytes(item.file.size)} sang <strong>${formatBytes(item.outBlob.size)}</strong></span>
-                <span class="saving-badge ${isSmaller ? "smaller" : "larger"}">${diffText}</span>
-              </div>
-            </div>
-            <div class="file-actions">
-              <a class="btn btn-primary" href="${item.outUrl}" download="${escapeHtml(item.outName)}">Tải xuống</a>
-              <button type="button" class="btn btn-ghost remove" data-id="${item.id}" title="Xóa ảnh này">Xóa</button>
-            </div>
-          `;
-          fileList.appendChild(row);
-        });
-
-        const totalDiffPct = totalOrig ? Math.round(((totalNew - totalOrig) / totalOrig) * 100) : 0;
-        const summaryDiff = totalDiffPct < 0 ? `giảm ${Math.abs(totalDiffPct)}%` : totalDiffPct > 0 ? `tăng ${totalDiffPct}%` : "không đổi";
-        resultsSummary.innerHTML = `<strong>${items.length}</strong> ảnh • ${formatBytes(totalOrig)} sang <strong>${formatBytes(totalNew)}</strong> (${summaryDiff})`;
-
-        downloadAllBtn.style.display = items.length > 1 ? "inline-flex" : "none";
-      }
-
-      function escapeHtml(str) {
-        return str.replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
-      }
-
-      fileList.addEventListener("click", (e) => {
-        const btn = e.target.closest(".remove");
-        if (!btn) return;
-        const id = Number(btn.dataset.id);
-        const idx = items.findIndex((x) => x.id === id);
-        if (idx > -1) {
-          URL.revokeObjectURL(items[idx].outUrl);
-          items.splice(idx, 1);
-          renderList();
-        }
-      });
-
-      clearAllBtn.addEventListener("click", () => {
-        items.forEach((x) => URL.revokeObjectURL(x.outUrl));
-        items = [];
-        fileInput.value = "";
-        renderList();
-      });
-
-      dropzone.addEventListener("click", () => fileInput.click());
-      fileInput.addEventListener("change", (e) => {
-        handleFiles(e.target.files);
-        fileInput.value = "";
-      });
-
-      ["dragenter", "dragover"].forEach((evt) => {
-        dropzone.addEventListener(evt, (e) => {
-          e.preventDefault();
-          dropzone.classList.add("dragover");
-        });
-      });
-
-      ["dragleave", "drop"].forEach((evt) => {
-        dropzone.addEventListener(evt, (e) => {
-          e.preventDefault();
-          dropzone.classList.remove("dragover");
-        });
-      });
-
-      dropzone.addEventListener("drop", (e) => {
-        if (e.dataTransfer?.files?.length) {
-          handleFiles(e.dataTransfer.files);
-        }
-      });
-
-      window.addEventListener("paste", (e) => {
-        const files = e.clipboardData?.files;
-        if (files && files.length) {
-          handleFiles(files);
-        }
-      });
-
-      const CRC32_TABLE = (() => {
-        const table = new Uint32Array(256);
-        for (let i = 0; i < 256; i++) {
-          let c = i;
-          for (let j = 0; j < 8; j++) {
-            c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-          }
-          table[i] = c;
-        }
-        return table;
-      })();
-
-      function crc32(bytes) {
-        let crc = 0xffffffff;
-        for (let i = 0; i < bytes.length; i++) {
-          crc = CRC32_TABLE[(crc ^ bytes[i]) & 0xff] ^ (crc >>> 8);
-        }
-        return (crc ^ 0xffffffff) >>> 0;
-      }
-
-      async function createZipBlob(filesList) {
-        const encoder = new TextEncoder();
-        const localChunks = [];
-        const centralChunks = [];
-        let offset = 0;
-        const usedNames = new Map();
-
-        const now = new Date();
-        const dosTime = ((now.getHours() & 0x1f) << 11) | ((now.getMinutes() & 0x3f) << 5) | ((now.getSeconds() >> 1) & 0x1f);
-        const dosDate = (((Math.max(now.getFullYear(), 1980) - 1980) & 0x7f) << 9) | (((now.getMonth() + 1) & 0x0f) << 5) | (now.getDate() & 0x1f);
-
-        for (const item of filesList) {
-          let filename = item.outName;
-          if (usedNames.has(filename)) {
-            const count = usedNames.get(filename) + 1;
-            usedNames.set(filename, count);
-            const dot = filename.lastIndexOf(".");
-            filename = dot > 0 ? `${filename.slice(0, dot)} (${count})${filename.slice(dot)}` : `${filename} (${count})`;
-          } else {
-            usedNames.set(filename, 0);
-          }
-
-          const nameBytes = encoder.encode(filename);
-          const dataBytes = new Uint8Array(await item.outBlob.arrayBuffer());
-          const crc = crc32(dataBytes);
-
-          const lfh = new ArrayBuffer(30 + nameBytes.length);
-          const lv = new DataView(lfh);
-          lv.setUint32(0, 0x04034b50, true);
-          lv.setUint16(4, 20, true);
-          lv.setUint16(6, 0x0800, true);
-          lv.setUint16(8, 0, true);
-          lv.setUint16(10, dosTime, true);
-          lv.setUint16(12, dosDate, true);
-          lv.setUint32(14, crc, true);
-          lv.setUint32(18, dataBytes.length, true);
-          lv.setUint32(22, dataBytes.length, true);
-          lv.setUint16(26, nameBytes.length, true);
-          lv.setUint16(28, 0, true);
-          new Uint8Array(lfh, 30).set(nameBytes);
-
-          const cdh = new ArrayBuffer(46 + nameBytes.length);
-          const cv = new DataView(cdh);
-          cv.setUint32(0, 0x02014b50, true);
-          cv.setUint16(4, 20, true);
-          cv.setUint16(6, 20, true);
-          cv.setUint16(8, 0x0800, true);
-          cv.setUint16(10, 0, true);
-          cv.setUint16(12, dosTime, true);
-          cv.setUint16(14, dosDate, true);
-          cv.setUint32(16, crc, true);
-          cv.setUint32(20, dataBytes.length, true);
-          cv.setUint32(24, dataBytes.length, true);
-          cv.setUint16(28, nameBytes.length, true);
-          cv.setUint16(30, 0, true);
-          cv.setUint16(32, 0, true);
-          cv.setUint16(34, 0, true);
-          cv.setUint16(36, 0, true);
-          cv.setUint32(38, 0, true);
-          cv.setUint32(42, offset, true);
-          new Uint8Array(cdh, 46).set(nameBytes);
-
-          localChunks.push(lfh, dataBytes);
-          centralChunks.push(cdh);
-          offset += lfh.byteLength + dataBytes.length;
-        }
-
-        const centralSize = centralChunks.reduce((sum, c) => sum + c.byteLength, 0);
-        const eocd = new ArrayBuffer(22);
-        const ev = new DataView(eocd);
-        ev.setUint32(0, 0x06054b50, true);
-        ev.setUint16(4, 0, true);
-        ev.setUint16(6, 0, true);
-        ev.setUint16(8, filesList.length, true);
-        ev.setUint16(10, filesList.length, true);
-        ev.setUint32(12, centralSize, true);
-        ev.setUint32(16, offset, true);
-        ev.setUint16(20, 0, true);
-
-        return new Blob([...localChunks, ...centralChunks, eocd], { type: "application/zip" });
-      }
-
-      downloadAllBtn.addEventListener("click", async () => {
-        if (!items.length) return;
-        downloadAllBtn.disabled = true;
-        const zipBlob = await createZipBlob(items);
-        const url = URL.createObjectURL(zipBlob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = `converted-images-${targetSelect.value}.zip`;
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-        downloadAllBtn.disabled = false;
-      });
-
-      updateControlsUI();
-    })();
-  </script>
+  /* ---------- Khôi phục cài đặt lần trước ---------- */
+  try {
+    const s = JSON.parse(localStorage.getItem("imgconv"));
+    if (s) {
+      document.querySelector(`[name=fmt][value="${s.f}"]`).checked = true;
+      $("quality").value = s.q;
+      $("bg").value = s.bg;
+    }
+  } catch {}
+  syncControls();
+})();
+</script>
 </body>
 </html>
